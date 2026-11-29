@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حُروف</string>
+    <string name="subtype_arabic">العربية (مصر)</string>
+    <string name="subtype_english">English (US)</string>
+    <string name="key_space_ar">العربية</string>
+    <string name="key_space_en">English</string>
+</resources>
