@@ -1,6 +1,7 @@
 package com.ahmed.huroof
 
 import com.ahmed.huroof.engine.BigramModel
+import com.ahmed.huroof.engine.DesignTokens
 import com.ahmed.huroof.engine.KeyboardSettings
 import com.ahmed.huroof.engine.KeyboardThemeId
 import com.ahmed.huroof.engine.Lang
@@ -113,7 +114,20 @@ class ShortcutExpanderTest {
 
 class KeyboardSettingsTest {
     @Test fun glassIsTheDefaultTheme() {
+        // Ahmed's standing order for ALL his apps (2026-11-30): iPhone-style
+        // glass like Shaghal is the default/main look. v1.1.0 keeps GLASS as
+        // the default and elevates it (see DESIGN-RESEARCH.md) — an interim
+        // draft that made the opaque TONAL theme the default was corrected
+        // by that order before release and never shipped.
         assertEquals(KeyboardThemeId.GLASS, KeyboardSettings.DEFAULT.theme)
+    }
+
+    @Test fun allThemesExistAndAreSelectable() {
+        // PrefsStore persists the enum name; every shipped value must keep
+        // resolving so stored choices never fall back unexpectedly.
+        for (name in listOf("GLASS", "TONAL", "LIGHT", "DARK", "BLACK")) {
+            assertEquals(name, KeyboardThemeId.valueOf(name).name)
+        }
     }
 
     @Test fun defaultsAreSane() {
@@ -127,5 +141,51 @@ class KeyboardSettingsTest {
             KeyboardSettings(keyHeightDp = 500).sanitized().keyHeightDp)
         assertEquals(KeyboardSettings.MIN_KEY_HEIGHT_DP,
             KeyboardSettings(keyHeightDp = 1).sanitized().keyHeightDp)
+    }
+}
+
+class DesignTokensTest {
+    @Test fun tonalIsBorderlessWithRealGaps() {
+        val t = DesignTokens.of(KeyboardThemeId.TONAL)
+        assertEquals(0, t.borderWidthDp)
+        assertEquals(3, t.gapHDp)
+        assertEquals(4, t.gapVDp)
+    }
+
+    @Test fun tonalRadiusIsModernButNotPill() {
+        // Gboard's 2025 pill experiment was reverted by users; 12dp is the
+        // researched ceiling — well below half a key height (~28dp = pill).
+        assertEquals(12, DesignTokens.of(KeyboardThemeId.TONAL).keyRadiusDp)
+    }
+
+    @Test fun tonalIsAFloatingSheetWithDepth() {
+        val t = DesignTokens.of(KeyboardThemeId.TONAL)
+        assertEquals(24, t.panelRadiusDp)
+        assertTrue(t.panelMarginHDp > 0)
+        assertTrue(t.panelMarginBottomDp > 0)
+        assertEquals(2, t.shadowDepthDp)
+        assertEquals(16, t.popupRadiusDp)
+    }
+
+    @Test fun glassHasTheElevatedV110Geometry() {
+        // v1.1.0 elevates the DEFAULT glass with the researched geometry:
+        // floating glass sheet, capsule keys, real gaps, layered depth —
+        // while keeping its 1dp glass edge highlight (border).
+        val g = DesignTokens.of(KeyboardThemeId.GLASS)
+        assertEquals(12, g.keyRadiusDp)
+        assertEquals(1, g.borderWidthDp)
+        assertEquals(24, g.panelRadiusDp)
+        assertEquals(3, g.gapHDp)
+        assertEquals(4, g.gapVDp)
+        assertEquals(2, g.shadowDepthDp)
+        assertEquals(16, g.popupRadiusDp)
+    }
+
+    @Test fun everyThemeHasTokens() {
+        for (id in KeyboardThemeId.values()) {
+            val t = DesignTokens.of(id)
+            assertTrue(t.keyRadiusDp > 0)
+            assertTrue(t.gapHDp >= 0)
+        }
     }
 }

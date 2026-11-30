@@ -3,7 +3,10 @@ package com.ahmed.huroof.ime
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -16,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import com.ahmed.huroof.engine.DesignTokens
 import com.ahmed.huroof.engine.EmojiData
 import com.ahmed.huroof.engine.KeyDef
 import com.ahmed.huroof.engine.KeyLayouts
@@ -27,40 +31,113 @@ import com.ahmed.huroof.engine.Lang
 enum class ToolbarAction { GRID, CLIPBOARD, TOOLS, SETTINGS, MIC }
 enum class Panel { KEYS, EMOJI, CLIPBOARD, TOOLS, SHORTCUTS }
 
-/** Colour palette per theme. GLASS = iPhone-style frosted glass (the default look). */
+/**
+ * Colour palette per theme. Geometry lives in engine.DesignTokens.
+ * GLASS (DEFAULT, elevated in v1.1.0): iPhone-style frosted glass per Ahmed's
+ * standing order — translucent layered surfaces over a dark backdrop, a
+ * translucent glass sheet, capsule keys whose faces are vertical gradients
+ * of white translucency over a darker shadow layer, glass strip band, and
+ * the green glass accent v1.0.0 established. NOTE: a real backdrop blur is
+ * not reliably available to IME windows, so the frost is built from layered
+ * translucency + highlight edges (Shaghal's simulated-glass language).
+ * TONAL = the same researched geometry in opaque Material surfaces
+ * (optional). See DESIGN-RESEARCH.md.
+ */
 data class Palette(
     val bg: Int, val keyBg: Int, val keyText: Int, val specialBg: Int,
-    val specialText: Int, val border: Int, val stripText: Int
+    val specialText: Int, val border: Int, val stripText: Int,
+    val backdrop: Int, val panelBg: Int, val stripBg: Int,
+    val keyTop: Int, val keyBottom: Int, val keyShadow: Int,
+    val specialTop: Int, val specialBottom: Int,
+    val spaceTop: Int, val spaceBottom: Int,
+    val accent: Int, val accentTop: Int, val accentBottom: Int, val accentText: Int,
+    val pressedTop: Int, val pressedBottom: Int
 ) {
     companion object {
         fun of(theme: KeyboardThemeId): Palette = when (theme) {
-            // Frosted glass: translucent layered surfaces + light borders/highlights.
-            // NOTE: a real backdrop blur is not reliably available to IME windows
-            // (see BUILD-REPORT), so glass is simulated with translucency + borders.
+            KeyboardThemeId.TONAL -> Palette(
+                bg = Color.rgb(13, 15, 20), keyBg = Color.rgb(57, 61, 76), keyText = Color.WHITE,
+                specialBg = Color.rgb(68, 72, 89), specialText = Color.rgb(198, 203, 255),
+                border = Color.argb(36, 255, 255, 255), stripText = Color.WHITE,
+                backdrop = Color.rgb(13, 15, 20), panelBg = Color.rgb(30, 33, 43),
+                stripBg = Color.rgb(36, 39, 51),
+                keyTop = Color.rgb(63, 68, 84), keyBottom = Color.rgb(51, 55, 69),
+                keyShadow = Color.rgb(18, 20, 27),
+                specialTop = Color.rgb(74, 78, 96), specialBottom = Color.rgb(62, 66, 82),
+                spaceTop = Color.rgb(70, 75, 92), spaceBottom = Color.rgb(58, 62, 78),
+                accent = Color.rgb(139, 139, 246),
+                accentTop = Color.rgb(109, 109, 240), accentBottom = Color.rgb(88, 88, 214),
+                accentText = Color.WHITE,
+                pressedTop = Color.rgb(84, 90, 110), pressedBottom = Color.rgb(70, 76, 94)
+            )
+            // Elevated frosted glass (v1.1.0): every surface is a translucent
+            // layer — backdrop < sheet < strip band < key faces (gradient of
+            // white translucency) — so depth comes from layering, and the 1dp
+            // near-white border is the glass edge highlight, not the drawing.
             KeyboardThemeId.GLASS -> Palette(
-                bg = Color.argb(225, 24, 26, 31),
-                keyBg = Color.argb(64, 255, 255, 255),
+                bg = Color.argb(228, 16, 18, 24),
+                keyBg = Color.argb(72, 255, 255, 255),
                 keyText = Color.WHITE,
-                specialBg = Color.argb(170, 43, 84, 62),
+                specialBg = Color.argb(165, 43, 95, 68),
                 specialText = Color.rgb(216, 242, 226),
-                border = Color.argb(90, 255, 255, 255),
-                stripText = Color.WHITE
+                border = Color.argb(105, 255, 255, 255),
+                stripText = Color.WHITE,
+                backdrop = Color.argb(228, 16, 18, 24),
+                panelBg = Color.argb(96, 110, 120, 145),
+                stripBg = Color.argb(52, 255, 255, 255),
+                keyTop = Color.argb(88, 255, 255, 255), keyBottom = Color.argb(48, 255, 255, 255),
+                keyShadow = Color.argb(70, 0, 0, 0),
+                specialTop = Color.argb(185, 52, 110, 74), specialBottom = Color.argb(150, 36, 84, 58),
+                spaceTop = Color.argb(96, 255, 255, 255), spaceBottom = Color.argb(56, 255, 255, 255),
+                accent = Color.rgb(120, 230, 170),
+                accentTop = Color.argb(200, 46, 110, 72), accentBottom = Color.argb(200, 38, 96, 64),
+                accentText = Color.WHITE,
+                pressedTop = Color.argb(150, 255, 255, 255), pressedBottom = Color.argb(120, 255, 255, 255)
             )
             KeyboardThemeId.LIGHT -> Palette(
                 bg = Color.rgb(214, 217, 224), keyBg = Color.WHITE, keyText = Color.rgb(20, 20, 20),
                 specialBg = Color.rgb(196, 224, 205), specialText = Color.rgb(20, 60, 35),
-                border = Color.rgb(180, 184, 192), stripText = Color.rgb(20, 20, 20)
+                border = Color.rgb(180, 184, 192), stripText = Color.rgb(20, 20, 20),
+                backdrop = Color.rgb(214, 217, 224), panelBg = Color.rgb(214, 217, 224),
+                stripBg = Color.rgb(214, 217, 224),
+                keyTop = Color.WHITE, keyBottom = Color.WHITE,
+                keyShadow = Color.rgb(180, 184, 192),
+                specialTop = Color.rgb(196, 224, 205), specialBottom = Color.rgb(196, 224, 205),
+                spaceTop = Color.WHITE, spaceBottom = Color.WHITE,
+                accent = Color.rgb(20, 60, 35),
+                accentTop = Color.rgb(196, 224, 205), accentBottom = Color.rgb(196, 224, 205),
+                accentText = Color.rgb(20, 60, 35),
+                pressedTop = Color.rgb(180, 184, 192), pressedBottom = Color.rgb(180, 184, 192)
             )
             KeyboardThemeId.DARK -> Palette(
                 bg = Color.rgb(20, 22, 26), keyBg = Color.rgb(43, 47, 54),
                 keyText = Color.WHITE, specialBg = Color.rgb(46, 75, 63),
                 specialText = Color.rgb(216, 242, 226), border = Color.rgb(70, 76, 86),
-                stripText = Color.WHITE
+                stripText = Color.WHITE,
+                backdrop = Color.rgb(20, 22, 26), panelBg = Color.rgb(20, 22, 26),
+                stripBg = Color.rgb(20, 22, 26),
+                keyTop = Color.rgb(43, 47, 54), keyBottom = Color.rgb(43, 47, 54),
+                keyShadow = Color.rgb(70, 76, 86),
+                specialTop = Color.rgb(46, 75, 63), specialBottom = Color.rgb(46, 75, 63),
+                spaceTop = Color.rgb(43, 47, 54), spaceBottom = Color.rgb(43, 47, 54),
+                accent = Color.rgb(140, 230, 180),
+                accentTop = Color.rgb(46, 75, 63), accentBottom = Color.rgb(46, 75, 63),
+                accentText = Color.rgb(216, 242, 226),
+                pressedTop = Color.rgb(70, 76, 86), pressedBottom = Color.rgb(70, 76, 86)
             )
             KeyboardThemeId.BLACK -> Palette(
                 bg = Color.BLACK, keyBg = Color.rgb(22, 22, 22), keyText = Color.WHITE,
                 specialBg = Color.rgb(30, 51, 41), specialText = Color.rgb(216, 242, 226),
-                border = Color.rgb(45, 45, 45), stripText = Color.WHITE
+                border = Color.rgb(45, 45, 45), stripText = Color.WHITE,
+                backdrop = Color.BLACK, panelBg = Color.BLACK, stripBg = Color.BLACK,
+                keyTop = Color.rgb(22, 22, 22), keyBottom = Color.rgb(22, 22, 22),
+                keyShadow = Color.rgb(45, 45, 45),
+                specialTop = Color.rgb(30, 51, 41), specialBottom = Color.rgb(30, 51, 41),
+                spaceTop = Color.rgb(22, 22, 22), spaceBottom = Color.rgb(22, 22, 22),
+                accent = Color.rgb(140, 230, 180),
+                accentTop = Color.rgb(30, 51, 41), accentBottom = Color.rgb(30, 51, 41),
+                accentText = Color.rgb(216, 242, 226),
+                pressedTop = Color.rgb(45, 45, 45), pressedBottom = Color.rgb(45, 45, 45)
             )
         }
     }
@@ -70,6 +147,24 @@ data class Palette(
 class KeyButton(ctx: Context) : Button(ctx) {
     var hintText: String? = null
     var subText: String? = null
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Spring-like press motion (permanent iOS-glass theme: press = slight
+        // scale-down + face change, NO ripple): shrink fast on touch-down,
+        // snap back with an overshoot interpolator (≈ spring) on release.
+        // Pure view-property animation — click, long-press and the delete
+        // repeat listener are unaffected.
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> animate().scaleX(0.96f).scaleY(0.94f)
+                .setDuration(90)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                animate().scaleX(1f).scaleY(1f)
+                    .setDuration(180)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.0f)).start()
+        }
+        return super.onTouchEvent(event)
+    }
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
         val p = paint
@@ -117,7 +212,9 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
     private var symbolsPage = 1
     private var panel: Panel = Panel.KEYS
     private var palette = Palette.of(settings.theme)
+    private var tokens = DesignTokens.of(settings.theme)
 
+    private val panelView = LinearLayout(ctx)
     private val strip = LinearLayout(ctx)
     private val toolbar = LinearLayout(ctx)
     private val body = LinearLayout(ctx)
@@ -137,17 +234,48 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
         strip.orientation = HORIZONTAL
         toolbar.orientation = HORIZONTAL
         body.orientation = VERTICAL
-        addView(strip); addView(toolbar); addView(body)
+        // All three bands live inside one panel so TONAL can render them as a
+        // single floating sheet (margins + panel radius from DesignTokens);
+        // flat themes get a radius-0 panel = the old edge-to-edge slab.
+        panelView.orientation = VERTICAL
+        panelView.addView(strip); panelView.addView(toolbar); panelView.addView(body)
+        addView(panelView)
         applySettings(settings)
     }
 
     fun applySettings(s: KeyboardSettings) {
         settings = s.sanitized()
         palette = Palette.of(settings.theme)
-        setBackgroundColor(palette.bg)
+        tokens = DesignTokens.of(settings.theme)
+        if (settings.theme == KeyboardThemeId.GLASS) {
+            // Glow backdrop (permanent iOS-glass theme: a coloured glow/gradient
+            // must live behind the glass) — a deep indigo-to-black vertical
+            // gradient with a green hint at the base, behind the floating sheet.
+            background = GradientDrawable().apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                setColors(intArrayOf(
+                    Color.rgb(26, 28, 44), Color.rgb(13, 14, 20), Color.rgb(10, 16, 14)))
+            }
+        } else {
+            setBackgroundColor(palette.backdrop)
+        }
+        setPadding(
+            dp(tokens.panelMarginHDp), dp(tokens.panelMarginTopDp),
+            dp(tokens.panelMarginHDp), dp(tokens.panelMarginBottomDp)
+        )
+        panelView.background = panelBackground()
         renderToolbar()
         renderStrip(emptyList())
         renderBody()
+    }
+
+    private fun panelBackground(): GradientDrawable = GradientDrawable().apply {
+        setColor(palette.panelBg)
+        cornerRadius = dp(tokens.panelRadiusDp).toFloat()
+        if (tokens.panelRadiusDp > 0) {
+            // Light top stroke = the floating sheet's highlight edge.
+            setStroke(dp(1), Color.argb(28, 255, 255, 255))
+        }
     }
 
     fun setPanel(p: Panel) { panel = p; renderBody() }
@@ -158,7 +286,7 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
     // ---------- Suggestion strip ----------
     fun renderStrip(suggestions: List<String>) {
         strip.removeAllViews()
-        strip.setBackgroundColor(palette.bg)
+        strip.setBackgroundColor(palette.stripBg)
         if (!settings.suggestionsEnabled) { strip.visibility = GONE; return }
         strip.visibility = VISIBLE
         if (incognito) {
@@ -171,6 +299,8 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
         suggestions.take(3).forEachIndexed { i, word ->
             val tv = label(word, weight = 1f)
             tv.setTypeface(null, if (i == 0) Typeface.BOLD else Typeface.NORMAL)
+            // The primary (centre) candidate carries the theme accent.
+            if (i == 0) tv.setTextColor(palette.accent)
             tv.setOnClickListener { listener.onSuggestionPicked(word) }
             strip.addView(tv)
             if (i < 2) strip.addView(divider())
@@ -182,7 +312,7 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
         toolbar.removeAllViews()
         toolbar.layoutDirection =
             if (lang == Lang.AR) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-        toolbar.setBackgroundColor(palette.bg)
+        toolbar.setBackgroundColor(palette.stripBg)
         val items = listOf(
             "⊞" to ToolbarAction.GRID,
             "📋" to ToolbarAction.CLIPBOARD,
@@ -262,13 +392,17 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
         b.text = display
         b.hintText = key.hint
         if (key.type == KeyType.EMOJI_COMMA) b.subText = key.output
-        b.setTextColor(if (key.special) palette.specialText else palette.keyText)
+        b.setTextColor(when {
+            key.type == KeyType.ENTER -> palette.accentText
+            key.special -> palette.specialText
+            else -> palette.keyText
+        })
         b.textSize = if (key.type == KeyType.SPACE || key.label.length > 2) 15f else 19f
         b.setPadding(0, 0, 0, 0)
-        b.background = keyBackground(key.special)
+        b.background = keyBackground(key)
         val lp = LinearLayout.LayoutParams(0, dp(settings.keyHeightDp)).apply {
             weight = key.weight
-            setMargins(dp(2), dp(3), dp(2), dp(3))
+            setMargins(dp(tokens.gapHDp), dp(tokens.gapVDp), dp(tokens.gapHDp), dp(tokens.gapVDp))
         }
         b.layoutParams = lp
 
@@ -338,15 +472,28 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
     private fun showAlternates(anchor: View, key: KeyDef) {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            setBackgroundColor(palette.keyBg and 0x00FFFFFF or (0xF0 shl 24))
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = GradientDrawable().apply {
+                setColor(palette.stripBg)
+                cornerRadius = dp(tokens.popupRadiusDp).toFloat()
+                setStroke(dp(1), palette.border)
+            }
+            setPadding(dp(6), dp(6), dp(6), dp(6))
         }
         val popup = PopupWindow(row, ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        popup.elevation = dp(8).toFloat()
         key.longPress.forEach { alt ->
             val btn = plainButton(alt, 20f)
+            btn.setTextColor(palette.keyText)
+            btn.background = GradientDrawable().apply {
+                setColors(intArrayOf(palette.keyTop, palette.keyBottom))
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                cornerRadius = dp(10).toFloat()
+            }
             btn.setOnClickListener { listener.onKeyText(alt); popup.dismiss() }
-            row.addView(btn, LinearLayout.LayoutParams(dp(48), dp(52)))
+            row.addView(btn, LinearLayout.LayoutParams(dp(48), dp(52)).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
         }
         popup.showAsDropDown(anchor, 0, -anchor.height * 2)
     }
@@ -454,11 +601,44 @@ class KeyboardView(ctx: Context, private val listener: Listener) : LinearLayout(
     }
 
     // ---------- Helpers ----------
-    private fun keyBackground(special: Boolean): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(if (special) palette.specialBg else palette.keyBg)
-            cornerRadius = if (settings.roundedKeys) dp(10).toFloat() else dp(2).toFloat()
-            setStroke(dp(1), palette.border)
+    /**
+     * Key face = vertical gradient (top/bottom from the palette) over a darker
+     * shadow layer that peeks out at the bottom edge (iOS-style physical
+     * depth; depth from DesignTokens). The pressed state is a brighter face
+     * with NO shadow — the key visibly "sinks". Enter carries the accent.
+     */
+    private fun keyBackground(key: KeyDef): Drawable {
+        val radius = if (settings.roundedKeys) dp(tokens.keyRadiusDp).toFloat() else dp(2).toFloat()
+        val (top, bottom) = when {
+            key.type == KeyType.ENTER -> palette.accentTop to palette.accentBottom
+            key.special -> palette.specialTop to palette.specialBottom
+            key.type == KeyType.SPACE -> palette.spaceTop to palette.spaceBottom
+            else -> palette.keyTop to palette.keyBottom
+        }
+        val (pTop, pBottom) =
+            if (key.type == KeyType.ENTER) palette.accentTop to palette.accentTop
+            else palette.pressedTop to palette.pressedBottom
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed),
+                layeredFace(pTop, pBottom, radius, 0))
+            addState(intArrayOf(), layeredFace(top, bottom, radius, tokens.shadowDepthDp))
+        }
+    }
+
+    private fun layeredFace(top: Int, bottom: Int, radius: Float, shadowDepthDp: Int): Drawable {
+        val face = GradientDrawable().apply {
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            setColors(intArrayOf(top, bottom))
+            cornerRadius = radius
+            if (tokens.borderWidthDp > 0) setStroke(dp(tokens.borderWidthDp), palette.border)
+        }
+        if (shadowDepthDp <= 0) return face
+        val shadow = GradientDrawable().apply {
+            setColor(palette.keyShadow)
+            cornerRadius = radius
+        }
+        return LayerDrawable(arrayOf(shadow, face)).apply {
+            setLayerInset(1, 0, 0, 0, dp(shadowDepthDp))
         }
     }
 

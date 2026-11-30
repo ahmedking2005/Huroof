@@ -98,13 +98,14 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
         })
 
-        root.addView(section("٢) الثيم — الزجاجي هو الافتراضي"))
+        root.addView(section("٢) الثيم — الزجاجي (آيفون) هو الافتراضي والرئيسي"))
         val themeGroup = RadioGroup(this).apply {
             orientation = RadioGroup.VERTICAL
             layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         }
         val themeNames = linkedMapOf(
-            KeyboardThemeId.GLASS to "زجاجي (آيفون) — الافتراضي",
+            KeyboardThemeId.GLASS to "زجاجي (آيفون) — الافتراضي، مُرقّى في v1.1.0",
+            KeyboardThemeId.TONAL to "العمق اللوني (Material)",
             KeyboardThemeId.LIGHT to "فاتح",
             KeyboardThemeId.DARK to "داكن",
             KeyboardThemeId.BLACK to "أسود نقي (AMOLED)"
